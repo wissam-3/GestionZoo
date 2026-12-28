@@ -1,0 +1,8 @@
+[Mammifère] ID: A2 | Nom: Dumbo | Âge: 45 ans | Poids: 6000.0 kg | Espèce: Éléphant d'Afrique (Loxodonta africana) | Sexe: M | Poils: false
+[Reptile] ID: A3 | Nom: Kaa | Âge: 18 ans | Poids: 150.0 kg | Espèce: Python réticulé (Malayopython reticulatus) | Sexe: F | Venimeux: true
+[Reptile] ID: A4 | Nom: Croc | Âge: 35 ans | Poids: 500.0 kg | Espèce: Crocodile du Nil (Crocodylus niloticus) | Sexe: M | Venimeux: false
+[Oiseau] ID: A5 | Nom: Rex | Âge: 15 ans | Poids: 6.0 kg | Espèce: Aigle royal (Aquila chrysaetos) | Sexe: M | Envergure: 2.2m
+[Oiseau] ID: A6 | Nom: Hedwige | Âge: 8 ans | Poids: 0.5 kg | Espèce: Chouette effraie (Tyto alba) | Sexe: F | Envergure: 1.1m
+[Poisson] ID: A7 | Nom: Nemo | Âge: 4 ans | Poids: 0.1 kg | Espèce: Poisson-clown (Amphiprion ocellaris) | Sexe: M | Eau: Eau salée
+[Poisson] ID: A8 | Nom: Bruce | Âge: 30 ans | Poids: 2000.0 kg | Espèce: Grand requin blanc (Carcharodon carcharias) | Sexe: F | Eau: Eau salée
+[Mammifère] ID: A1 | Nom: Nale | Âge: 6 ans | Poids: 130.0 kg | Espèce: Lionne d'Afrique (Panthera leo) | Sexe: F | Poils: true
