@@ -3,6 +3,7 @@ package com.zoo.service;
 import com.zoo.dao.*;
 import com.zoo.model.*;
 
+import java.io.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -36,7 +37,7 @@ public class ZooApplication {
             System.out.println("2. Gestion des employés");
             System.out.println("3. Gestion des enclos");
             System.out.println("4. Nourriture / Repas / Soins");
-            System.out.println("5. Statistiques (Streams)");
+            System.out.println("5. Statistiques");
             System.out.println("6. Rapport avec Thread");
             System.out.println("7. Fichiers (E/S)");
             System.out.println("8. Base de données");
@@ -49,10 +50,10 @@ public class ZooApplication {
                 case 2 -> menuEmployes();
                 case 3 -> menuEnclos();
                 case 4 -> menuNourriture();
-                case 5 -> zoo.executerRapportsStreams();
+                case 5 -> afficherStatistiquesGlobales();
                 case 6 -> rapportAvecThread();
                 case 7 -> menuFichiers();
-                case 8 -> menuBD();
+                case 8 -> afficherCompteursBase();
                 case 0 -> { quitter = true; System.out.println("Au revoir !"); }
                 default -> System.out.println("Choix invalide.");
             }
@@ -217,21 +218,24 @@ public class ZooApplication {
     }
 
     private static void bilanRH() {
+        System.out.println("\n=== BILAN RH ===");
+        long nbEmployes = employes.size();
         Comparator<Employe> triSalaireDesc = (a, b) -> Double.compare(b.getSalaire(), a.getSalaire());
         List<String> nomsTries = employes.stream()
-                .filter(e -> e.getSalaire() >= 5000)
                 .sorted(triSalaireDesc)
-                .peek(e -> System.out.println(" -> " + e.getNom()))
-                .limit(5)
                 .map(Employe::getNom)
                 .collect(Collectors.toList());
-        System.out.println("Noms triés : " + nomsTries);
+        double moyenne = employes.stream().mapToDouble(Employe::getSalaire).average().orElse(0);
         long nbSup7000 = employes.stream().filter(e -> e.getSalaire() > 7000).count();
-        double masse = employes.stream().mapToDouble(Employe::getSalaire).sum();
-        OptionalDouble moy = employes.stream().mapToDouble(Employe::getSalaire).average();
         Optional<Employe> max = employes.stream().max(Comparator.comparingDouble(Employe::getSalaire));
-        System.out.println(">7000 : " + nbSup7000 + " | Masse : " + masse + " | Moy : " + moy.orElse(0));
-        max.ifPresent(e -> System.out.println("Max : " + e.getNom() + " (" + e.getSalaire() + ")"));
+        Optional<Employe> min = employes.stream().min(Comparator.comparingDouble(Employe::getSalaire));
+
+        System.out.println("Nombre d'employés : " + nbEmployes);
+        System.out.println("Noms triés (salaire décroissant) : " + nomsTries);
+        System.out.printf("Salaire moyen : %.2f%n", moyenne);
+        System.out.println("Employés avec salaire > 7000 : " + nbSup7000);
+        max.ifPresent(e -> System.out.println("Max salaire : " + e.getNom() + " (" + e.getSalaire() + ")"));
+        min.ifPresent(e -> System.out.println("Min salaire : " + e.getNom() + " (" + e.getSalaire() + ")"));
     }
 
     // ================= 3. ENCLOS =================
@@ -320,25 +324,60 @@ public class ZooApplication {
         }
     }
 
+    // ================= 5. STATISTIQUES GLOBALES =================
+    private static void afficherStatistiquesGlobales() {
+        System.out.println("\n================= STATISTIQUES GLOBALES =================");
+
+        List<Animal> animaux = zoo.getListeAnimaux();
+        List<Nourriture> nourritures = nourritureDAO.lister();
+        List<SoinMedical> soins = soinDAO.lister();
+
+        System.out.println("\n--- ANIMAUX (" + animaux.size() + ") ---");
+        animaux.forEach(System.out::println);
+
+        System.out.println("\n--- EMPLOYÉS (" + employes.size() + ") ---");
+        employes.forEach(System.out::println);
+
+        System.out.println("\n--- NOURRITURES (" + nourritures.size() + ") ---");
+        nourritures.forEach(System.out::println);
+
+        System.out.println("\n--- ENCLOS (" + enclos.size() + ") ---");
+        enclos.forEach(System.out::println);
+
+        System.out.println("\n--- SOINS (" + soins.size() + ") ---");
+        soins.forEach(System.out::println);
+
+        System.out.println("\n--- INDICATEURS ---");
+        Optional<Animal> plusAge = animaux.stream().max(Comparator.comparingInt(Animal::getAge));
+        double poidsTotal = animaux.stream().mapToDouble(Animal::getPoids).sum();
+        plusAge.ifPresent(a -> System.out.println("Animal le plus âgé : " + a));
+        System.out.printf("Poids total des animaux : %.2f kg%n", poidsTotal);
+    }
+
     // ================= 6. RAPPORT AVEC THREAD =================
     private static void rapportAvecThread() {
         System.out.println("\n--- RAPPORT AVEC THREAD ---");
         ExecutorService executor = Executors.newSingleThreadExecutor();
 
-        Callable<GestionAnimaux.RapportZoo> tache = () -> {
+        Callable<String> tache = () -> {
             Thread.sleep(500);
-            return zoo.genererRapport();
+            GestionAnimaux.RapportZoo r = zoo.genererRapport();
+            Optional<Employe> maxEmp = employes.stream().max(Comparator.comparingDouble(Employe::getSalaire));
+            StringBuilder sb = new StringBuilder();
+            sb.append("Total animaux : ").append(r.totalAnimaux()).append("\n");
+            sb.append(String.format("Poids moyen : %.2f kg%n", r.poidsMoyen()));
+            sb.append("Poids total : ").append(r.poidsTotal()).append(" kg\n");
+            r.plusAge().ifPresent(a -> sb.append("Plus âgé : ").append(a.getNom()).append("\n"));
+            maxEmp.ifPresent(e -> sb.append("Employé avec le plus grand salaire : ")
+                    .append(e.getNom()).append(" (").append(e.getSalaire()).append(")\n"));
+            return sb.toString();
         };
 
-        Future<GestionAnimaux.RapportZoo> f = executor.submit(tache);
+        Future<String> f = executor.submit(tache);
         System.out.println("Calcul du rapport en cours...");
 
         try {
-            GestionAnimaux.RapportZoo r = f.get();
-            System.out.println("Total animaux : " + r.totalAnimaux());
-            System.out.println("Poids moyen : " + String.format("%.2f", r.poidsMoyen()) + " kg");
-            System.out.println("Poids total : " + r.poidsTotal() + " kg");
-            r.plusAge().ifPresent(a -> System.out.println("Plus âgé : " + a.getNom()));
+            System.out.println(f.get());
         } catch (InterruptedException | ExecutionException e) {
             System.err.println("Erreur thread : " + e.getMessage());
         } finally {
@@ -351,44 +390,80 @@ public class ZooApplication {
         }
     }
 
-    // ================= 7. FICHIERS =================
+    // ================= 7. FICHIERS (E/S) =================
     private static void menuFichiers() {
-        System.out.println("1. Sauvegarder animaux  2. Lire fichier");
-        int c = lireEntier();
-        if (c == 1) zoo.sauvegarderAnimaux("animaux_zoo.txt");
-        else if (c == 2) zoo.chargerAnimaux("animaux_zoo.txt");
-    }
-
-    // ================= 8. BASE DE DONNÉES =================
- // ================= 8. BASE DE DONNÉES =================
-    private static void menuBD() {
-        System.out.println("\n--- BASE DE DONNÉES (zoo_db) ---");
-        System.out.println("1. Recharger les données depuis PostgreSQL");
-        System.out.println("2. Afficher le nombre d'enregistrements par table");
-        System.out.print("Votre choix : ");
+        System.out.println("1. Sauvegarder statistiques dans un fichier");
+        System.out.println("2. Lire le fichier");
         int c = lireEntier();
 
         if (c == 1) {
-            zoo.chargerDepuisBase();
-            employes = employeDAO.chargerTous();
-            enclos = enclosDAO.lister();
-            System.out.println("Données rechargées depuis PostgreSQL.");
+            sauvegarderStatistiques("statistiques_zoo.txt");
         } else if (c == 2) {
-            int nbAnimaux = zoo.getListeAnimaux().size();
-            int nbEnclos = enclos.size();
-            int nbEmployes = employes.size();
-            int nbNourritures = nourritureDAO.lister().size();
-            int nbSoins = soinDAO.lister().size();
-
-            System.out.println("\n=== NOMBRE D'ENREGISTREMENTS DANS LA BASE ===");
-            System.out.println("Animaux      : " + nbAnimaux);
-            System.out.println("Enclos       : " + nbEnclos);
-            System.out.println("Employés     : " + nbEmployes);
-            System.out.println("Nourritures  : " + nbNourritures);
-            System.out.println("Soins        : " + nbSoins);
-        } else {
-            System.out.println("Choix invalide.");
+            lireFichier("statistiques_zoo.txt");
         }
+    }
+
+    private static void sauvegarderStatistiques(String chemin) {
+        try (BufferedWriter w = new BufferedWriter(new FileWriter(chemin))) {
+            List<Animal> animaux = zoo.getListeAnimaux();
+            List<Nourriture> nourritures = nourritureDAO.lister();
+            List<SoinMedical> soins = soinDAO.lister();
+
+            w.write("=== ANIMAUX (" + animaux.size() + ") ===\n");
+            for (Animal a : animaux) w.write(a + "\n");
+
+            w.write("\n=== EMPLOYÉS (" + employes.size() + ") ===\n");
+            for (Employe e : employes) w.write(e + "\n");
+
+            w.write("\n=== NOURRITURES (" + nourritures.size() + ") ===\n");
+            for (Nourriture n : nourritures) w.write(n + "\n");
+
+            w.write("\n=== ENCLOS (" + enclos.size() + ") ===\n");
+            for (Enclos e : enclos) w.write(e + "\n");
+
+            w.write("\n=== SOINS (" + soins.size() + ") ===\n");
+            for (SoinMedical s : soins) w.write(s + "\n");
+
+            Optional<Animal> plusAge = animaux.stream().max(Comparator.comparingInt(Animal::getAge));
+            double poidsTotal = animaux.stream().mapToDouble(Animal::getPoids).sum();
+            w.write("\n=== INDICATEURS ===\n");
+            plusAge.ifPresent(a -> {
+                try { w.write("Animal le plus âgé : " + a + "\n"); } catch (IOException ignored) {}
+            });
+            w.write("Poids total : " + poidsTotal + " kg\n");
+
+            System.out.println("Statistiques sauvegardées dans " + chemin);
+        } catch (IOException e) {
+            System.err.println("Erreur : " + e.getMessage());
+        }
+    }
+
+    private static void lireFichier(String chemin) {
+        try (BufferedReader r = new BufferedReader(new FileReader(chemin))) {
+            String ligne;
+            System.out.println("\n=== CONTENU DU FICHIER " + chemin + " ===");
+            while ((ligne = r.readLine()) != null) {
+                System.out.println(ligne);
+            }
+        } catch (IOException e) {
+            System.err.println("Erreur : " + e.getMessage());
+        }
+    }
+
+    // ================= 8. BASE DE DONNÉES =================
+    private static void afficherCompteursBase() {
+        int nbAnimaux = animalDAO.chargerTous().size();
+        int nbEnclos = enclosDAO.lister().size();
+        int nbEmployes = employeDAO.chargerTous().size();
+        int nbNourritures = nourritureDAO.lister().size();
+        int nbSoins = soinDAO.lister().size();
+
+        System.out.println("\n=== NOMBRE D'ENREGISTREMENTS DANS zoo_db ===");
+        System.out.println("Animaux      : " + nbAnimaux);
+        System.out.println("Enclos       : " + nbEnclos);
+        System.out.println("Employés     : " + nbEmployes);
+        System.out.println("Nourritures  : " + nbNourritures);
+        System.out.println("Soins        : " + nbSoins);
     }
 
     // ================= UTILITAIRES =================
